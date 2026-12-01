@@ -1,0 +1,73 @@
+[project]
+name = "endoscope-robot"
+version = "0.1.0"
+description = "Multi-task endoscopic robotic system: polyp detection, nerve avoidance, autonomous 360° navigation"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "EndoRobot Team" }]
+
+dependencies = [
+    # Core ML
+    "torch>=2.2.0",
+    "torchvision>=0.17.0",
+    "timm>=0.9.12",
+    "einops>=0.7.0",
+    "segmentation-models-pytorch>=0.3.3",
+
+    # Data & image processing
+    "opencv-python>=4.9.0",
+    "albumentations>=1.3.1",
+    "numpy>=1.26.0",
+    "scipy>=1.12.0",
+    "Pillow>=10.2.0",
+    "pycocotools>=2.0.7",
+
+    # 3D / Navigation
+    "open3d>=0.18.0",
+    "trimesh>=4.0.0",
+    "spatialmath-python>=1.1.0",
+
+    # Hardware & real-time
+    "pyserial>=3.5",
+    "pyusb>=1.2.1",
+    "hidapi>=0.14.0",
+    "zmq>=0.0.0",
+    "pyzmq>=25.1.2",
+    "grpcio>=1.60.0",
+    "protobuf>=4.25.0",
+
+    # Monitoring & logging
+    "wandb>=0.16.0",
+    "tensorboard>=2.15.0",
+    "rich>=13.7.0",
+    "pydantic>=2.5.0",
+
+    # Config
+    "hydra-core>=1.3.2",
+    "omegaconf>=2.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "pytest-cov>=4.1.0",
+    "ruff>=0.1.9",
+    "mypy>=1.8.0",
+    "pre-commit>=3.6.0",
+]
+ros = [
+    "rclpy>=0.0.0",
+    "sensor-msgs>=0.0.0",
+    "geometry-msgs>=0.0.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
