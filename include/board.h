@@ -25,6 +25,12 @@
 #define TP_INT 5
 #define TP_RST 13
 
+// Feetech bus servo (UART). 43/44 are the ESP32-S3's UART0 pins; they're free because
+// Serial runs over native USB (ARDUINO_USB_CDC_ON_BOOT=1).
+// TODO: confirm against the CrowPanel's UART header; change here if not.
+#define SERVO_UART_TX_PIN 43
+#define SERVO_UART_RX_PIN 44
+
 // 240x240 round GC9A01 panel over SPI
 class LGFX : public lgfx::LGFX_Device {
   lgfx::Panel_GC9A01 _panel;

@@ -8,12 +8,22 @@
 #include "gestures.h"
 #include "touch.h"
 #include "ledfx.h"
+#include "feetech.h"
 
 LGFX gfx;
 LGFX_Sprite canvas(&gfx);  // off-screen buffer (in PSRAM) for flicker-free redraws
 Touch touch;
 Adafruit_NeoPixel leds(LED_NUM, LED_PIN, NEO_GRB + NEO_KHZ800);
 LedFx ledFx(leds);
+FeetechBus servoBus(Serial1);
+
+// IDs of the servos on the bus; they all move in tandem. New servos ship as ID 1:
+// renumber them with the "setid" serial command (see handleSerialCommand) before chaining.
+const uint8_t kServoIds[] = {1, 2};
+
+// SCS0018 servo positions (0..1023, 511 = centre). Tune these on the real hand.
+const uint16_t kServoOpenPos = 300;
+const uint16_t kServoFistPos = 700;
 
 // --- Encoder (quadrature, decoded in an interrupt) ---
 static const int8_t kTransition[16] = {0, -1, 1, 0, 1, 0, 0, -1, -1, 0, 0, 1, 0, 1, -1, 0};
@@ -47,11 +57,16 @@ const uint16_t kActiveColor = TFT_GREEN;
 const uint16_t kIdleFinger = 0x52AA;  // grey
 const uint16_t kPalm = 0x3186;        // dark grey
 
-// Tell the hand which gesture to perform.
-// For now this prints one line over USB serial, e.g. "GESTURE pencil 60 60 60 100 100"
-// (flex per finger: thumb index middle ring pinky). Replace or extend this
-// with whatever link the hand uses (UART, BLE, servo driver, ...).
+void moveAllServos(uint16_t position) {
+  for (uint8_t id : kServoIds) servoBus.moveTo(id, position);
+}
+
+// Tell the hand which gesture to perform: moves the Feetech servos for open/fist
+// (other gestures leave them where they are) and logs one line over USB serial,
+// e.g. "GESTURE pencil 60 60 60 100 100" (flex per finger: thumb index middle ring pinky).
 void sendToHand(const Gesture &g) {
+  if (strcmp(g.id, "open") == 0) moveAllServos(kServoOpenPos);
+  else if (strcmp(g.id, "fist") == 0) moveAllServos(kServoFistPos);
   Serial.printf("GESTURE %s", g.id);
   for (int f = 0; f < NUM_FINGERS; f++) Serial.printf(" %d", g.flex[f]);
   Serial.println();
@@ -102,6 +117,36 @@ void draw() {
   canvas.pushSprite(0, 0);
 }
 
+// USB serial commands (type in the serial monitor, end with Enter):
+//   setid <old> <new>   renumber a servo, e.g. "setid 1 2". Connect ONLY that servo first.
+void handleSerialCommand(const String &line) {
+  int oldId, newId;
+  if (sscanf(line.c_str(), "setid %d %d", &oldId, &newId) == 2) {
+    if (oldId < 0 || oldId > 253 || newId < 0 || newId > 253) {
+      Serial.println("setid: IDs must be 0..253");
+      return;
+    }
+    servoBus.setId(oldId, newId);
+    Serial.printf("setid: servo %d -> %d (unverified, test by moving it)\n", oldId, newId);
+  } else {
+    Serial.println("commands: setid <old> <new>");
+  }
+}
+
+void pollSerial() {
+  static String line;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      line.trim();
+      if (line.length()) handleSerialCommand(line);
+      line = "";
+    } else if (line.length() < 64) {
+      line += c;
+    }
+  }
+}
+
 void applyPreview() {
   activeIdx = previewIdx;
   sendToHand(kGestures[activeIdx]);
@@ -139,6 +184,7 @@ void setup() {
   ledFx.begin();  // starts the boot rainbow sweep
   ledFx.setPreview(kGestures[previewIdx]);
 
+  servoBus.begin(SERVO_UART_RX_PIN, SERVO_UART_TX_PIN);
   applyPreview();  // put the hand in a known state (open) on boot
   draw();
 }
@@ -182,6 +228,8 @@ void loop() {
     }
     wasTouched = touched;
   }
+
+  pollSerial();
 
   if (changed) draw();
   ledFx.update();
